@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>課堂點名系統 (優化版)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .current-time {
+            font-size: 1.2em;
+            opacity: 0.9;
+            position: relative;
+            z-index: 1;
+        }
+
+        .tabs {
+            display: flex;
+            background: #f5f5f5;
+            border-bottom: 3px solid #4CAF50;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 20px;
+            background: #f5f5f5;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .tab.active {
+            background: white;
+            color: #4CAF50;
+        }
+
+        .tab:hover {
+            background: #e8e8e8;
+        }
+
+        .tab.active:hover {
+            background: white;
+        }
+
+        .content {
+            display: none;
+            padding: 40px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 學生簽到介面 */
+        .student-form {
+            text-align: center;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+            text-align: left;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 1.1em;
+            transition: all 0.3s ease;
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            border-color: #4CAF50;
+            box-shadow: 0 0 10px rgba(76, 175, 80, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.3);
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(76, 175, 80, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #2196F3, #1976D2);
+            box-shadow: 0 5px 15px rgba(33, 150, 243, 0.3);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #f44336, #d32f2f);
+            box-shadow: 0 5px 15px rgba(244, 67, 54, 0.3);
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 0.9em;
+        }
+
+        /* 密碼登入介面 */
+        .login-form {
+            text-align: center;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        /* 教師管理介面 */
+        .teacher-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .attendance-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .stat-label {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .attendance-list {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .list-header {
+            background: #f8f9fa;
+            padding: 20px;
+            border-bottom: 2px solid #e9ecef;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .attendance-item {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 120px;
+            gap: 20px;
+            align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid #e9ecef;
+            transition: background-color 0.2s ease;
+        }
+
+        .attendance-item:hover {
+            background-color: #f8f9fa;
+        }
+
+        .attendance-item:last-child {
+            border-bottom: none;
+        }
+
+        .student-info {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .student-id {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .status-present {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-late {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-weight: bold;
+            text-align: center;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .success { background: #d4edda; color: #155724; border: 2px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 2px solid #bee5eb; }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 15% auto;
+            padding: 30px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            animation: modalSlideIn 0.3s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .close:hover {
+            color: black;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            .header {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+            
+            .teacher-controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .attendance-item {
+                grid-template-columns: 1fr;
+                text-align: center;
+                gap: 10px;
+            }
+            
+            .tabs {
+                flex-direction: column;
+            }
+
+            .modal-content {
+                margin: 20% auto;
+                width: 95%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 課堂點名系統</h1>
+            <div class="current-time" id="currentTime"></div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" id="studentTab">👨‍🎓 學生簽到</button>
+            <button class="tab" id="teacherTab">👨‍🏫 教師管理</button>
+        </div>
+
+        <div class="content active" id="student">
+            <div class="student-form">
+                <h2 style="margin-bottom: 30px; color: #333; font-size: 1.8em;">請進行簽到</h2>
+                
+                <div class="input-group">
+                    <label for="studentName">姓名</label>
+                    <input type="text" id="studentName" placeholder="請輸入您的姓名" required>
+                </div>
+                
+                <div class="input-group">
+                    <label for="studentId">學號</label>
+                    <input type="text" id="studentId" placeholder="請輸入您的學號" required>
+                </div>
+                
+                <div class="input-group">
+                    <label for="studentClass">班級</label>
+                    <select id="studentClass" required>
+                        <option value="">請選擇班級</option>
+                        <option value="一年甲班">一年甲班</option>
+                        <option value="一年乙班">一年乙班</option>
+                        <option value="二年甲班">二年甲班</option>
+                        <option value="二年乙班">二年乙班</option>
+                        <option value="三年甲班">三年甲班</option>
+                        <option value="三年乙班">三年乙班</option>
+                    </select>
+                </div>
+                
+                <button class="btn" id="checkInBtn">✓ 簽到</button>
+                
+                <div id="studentMessage"></div>
+            </div>
+        </div>
+
+        <div class="content" id="teacher">
+            <div id="loginForm" style="display: none;">
+                <div class="login-form">
+                    <h2 style="margin-bottom: 30px; color: #333; font-size: 1.8em;">教師登入</h2>
+                    
+                    <div class="input-group">
+                        <label for="teacherPassword">請輸入密碼</label>
+                        <input type="password" id="teacherPassword" placeholder="教師密碼">
+                    </div>
+                    
+                    <button class="btn" id="loginBtn">🔑 登入</button>
+                    
+                    <div id="loginMessage"></div>
+                </div>
+            </div>
+
+            <div id="managementPanel" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+                    <h2 style="color: #333; font-size: 1.8em;">出席管理</h2>
+                    <button class="btn btn-danger btn-small" id="logoutBtn">🚪 登出</button>
+                </div>
+                
+                <div class="teacher-controls">
+                    <button class="btn btn-secondary" id="exportBtn">📊 匯出Excel</button>
+                    <button class="btn btn-danger" id="clearBtn">🗑️ 清空記錄</button>
+                    <button class="btn" id="refreshBtn">🔄 重新整理</button>
+                </div>
+
+                <div class="attendance-stats">
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalStudents">0</div>
+                        <div class="stat-label">總簽到人數</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="onTimeStudents">0</div>
+                        <div class="stat-label">準時出席</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="lateStudents">0</div>
+                        <div class="stat-label">遲到</div>
+                    </div>
+                </div>
+
+                <div class="attendance-list">
+                    <div class="list-header">
+                        出席記錄
+                    </div>
+                    <div id="attendanceRecords">
+                        <div style="text-align: center; padding: 40px; color: #666;">
+                            尚無簽到記錄
+                        </div>
+                    </div>
+                </div>
+
+                <div id="teacherMessage"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="closeModalBtn">&times;</span>
+            <h3 id="modalTitle">確認操作</h3>
+            <p id="modalMessage">您確定要執行此操作嗎？</p>
+            <div style="margin-top: 20px;">
+                <button class="btn btn-danger" id="confirmBtn">確定</button>
+                <button class="btn" id="cancelBtn" style="margin-left: 10px;">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 新增/修改：將變數集中管理 ---
+        const AppState = {
+            attendanceData: [],
+            isTeacherLoggedIn: false,
+            pendingAction: null,
+            // 提醒：在真實產品中，密碼不應該寫在前端程式碼裡！
+            TEACHER_PASSWORD: "teacher123",
+        };
+
+        // DOM 載入後執行
+        document.addEventListener('DOMContentLoaded', function() {
+            initApp();
+        });
+
+        // 初始化應用程式
+        function initApp() {
+            updateTime();
+            setInterval(updateTime, 1000);
+            
+            bindEvents(); // --- 新增：統一綁定事件 ---
+
+            loadAttendanceData();
+            updateStats();
+            checkTeacherLoginStatus();
+        }
+        
+        // --- 新增：將所有事件監聽集中在此 ---
+        function bindEvents() {
+            // 頁籤切換
+            document.getElementById('studentTab').addEventListener('click', () => showTab('student'));
+            document.getElementById('teacherTab').addEventListener('click', () => showTab('teacher'));
+
+            // 學生簽到
+            document.getElementById('checkInBtn').addEventListener('click', checkIn);
+
+            // 教師登入
+            document.getElementById('loginBtn').addEventListener('click', teacherLogin);
+            document.getElementById('teacherPassword').addEventListener('keypress', handlePasswordEnter);
+            
+            // 教師管理面板
+            document.getElementById('logoutBtn').addEventListener('click', teacherLogout);
+            document.getElementById('exportBtn').addEventListener('click', exportExcel);
+            document.getElementById('clearBtn').addEventListener('click', confirmClearAttendance);
+            document.getElementById('refreshBtn').addEventListener('click', refreshList);
+
+            // 確認對話框 (Modal)
+            document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+            document.getElementById('cancelBtn').addEventListener('click', closeModal);
+            document.getElementById('confirmBtn').addEventListener('click', confirmAction);
+            
+            // 點擊模態框外部關閉
+            document.getElementById('confirmModal').addEventListener('click', function(event) {
+                if (event.target === this) {
+                    closeModal();
+                }
+            });
+        }
+
+
+        // 更新時間顯示
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleString('zh-TW', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+            document.getElementById('currentTime').textContent = timeString;
+        }
+
+        // 切換頁籤
+        function showTab(tabName) {
+            document.querySelectorAll('.content').forEach(content => content.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+
+            document.getElementById(tabName).classList.add('active');
+            document.getElementById(tabName + 'Tab').classList.add('active');
+
+            if (tabName === 'teacher') {
+                checkTeacherLoginStatus();
+                if (AppState.isTeacherLoggedIn) {
+                    refreshList();
+                }
+            }
+        }
+
+        // 檢查教師登入狀態
+        function checkTeacherLoginStatus() {
+            const loginForm = document.getElementById('loginForm');
+            const managementPanel = document.getElementById('managementPanel');
+            if (AppState.isTeacherLoggedIn) {
+                loginForm.style.display = 'none';
+                managementPanel.style.display = 'block';
+            } else {
+                loginForm.style.display = 'block';
+                managementPanel.style.display = 'none';
+            }
+        }
+
+        // 教師登入
+        function teacherLogin() {
+            const password = document.getElementById('teacherPassword').value;
+            if (password === AppState.TEACHER_PASSWORD) {
+                AppState.isTeacherLoggedIn = true;
+                document.getElementById('teacherPassword').value = '';
+                checkTeacherLoginStatus();
+                refreshList();
+                showMessage('teacherMessage', '登入成功！', 'success');
+            } else {
+                showMessage('loginMessage', '密碼錯誤，請重新輸入', 'error');
+            }
+        }
+
+        // 教師登出
+        function teacherLogout() {
+            AppState.isTeacherLoggedIn = false;
+            checkTeacherLoginStatus();
+            showMessage('loginMessage', '已登出', 'info');
+        }
+
+        // 處理密碼輸入按鍵
+        function handlePasswordEnter(event) {
+            if (event.key === 'Enter') {
+                teacherLogin();
+            }
+        }
+
+        // 學生簽到
+        function checkIn() {
+            const name = document.getElementById('studentName').value.trim();
+            const studentId = document.getElementById('studentId').value.trim();
+            const studentClass = document.getElementById('studentClass').value;
+
+            if (!name || !studentId || !studentClass) {
+                showMessage('studentMessage', '請填寫完整資訊！', 'error');
+                return;
+            }
+
+            const existingRecord = AppState.attendanceData.find(record => record.studentId === studentId);
+            if (existingRecord) {
+                showMessage('studentMessage', '您已經簽到過了！', 'info');
+                return;
+            }
+            
+            // --- 修改：優化遲到判斷邏輯 ---
+            const now = new Date();
+            // 設定上課時間為當天的早上 9:10:00，你可以根據需求調整
+            const classStartTime = new Date();
+            classStartTime.setHours(9, 10, 0, 0); // 時, 分, 秒, 毫秒
+            const isLate = now > classStartTime;
+
+            const record = {
+                id: Date.now(),
+                name: name,
+                studentId: studentId,
+                class: studentClass,
+                checkInTime: now.toLocaleString('zh-TW'),
+                status: isLate ? 'late' : 'present',
+                timestamp: now.getTime()
+            };
+
+            AppState.attendanceData.push(record);
+            saveAttendanceData();
+
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentId').value = '';
+            document.getElementById('studentClass').value = '';
+
+            const statusText = isLate ? '遲到' : '準時出席';
+            showMessage('studentMessage', `簽到成功！狀態: ${statusText}`, 'success');
+        }
+
+        // 載入出席數據
+        function loadAttendanceData() {
+            try {
+                const saved = localStorage.getItem('attendanceData');
+                AppState.attendanceData = saved ? JSON.parse(saved) : [];
+            } catch (error) {
+                console.error('載入數據失敗:', error);
+                AppState.attendanceData = [];
+            }
+        }
+
+        // 儲存出席數據
+        function saveAttendanceData() {
+            try {
+                localStorage.setItem('attendanceData', JSON.stringify(AppState.attendanceData));
+            } catch (error) {
+                console.error('儲存數據失敗:', error);
+            }
+        }
+
+        // 更新統計數據
+        function updateStats() {
+            const total = AppState.attendanceData.length;
+            const onTime = AppState.attendanceData.filter(record => record.status === 'present').length;
+            const late = AppState.attendanceData.filter(record => record.status === 'late').length;
+
+            document.getElementById('totalStudents').textContent = total;
+            document.getElementById('onTimeStudents').textContent = onTime;
+            document.getElementById('lateStudents').textContent = late;
+        }
+
+        // 重新整理列表
+        function refreshList() {
+            const recordsContainer = document.getElementById('attendanceRecords');
+            
+            if (AppState.attendanceData.length === 0) {
+                recordsContainer.innerHTML = '<div style="text-align: center; padding: 40px; color: #666;">尚無簽到記錄</div>';
+                updateStats();
+                return;
+            }
+
+            const sortedData = [...AppState.attendanceData].sort((a, b) => b.timestamp - a.timestamp);
+
+            recordsContainer.innerHTML = sortedData.map(record => {
+                const statusClass = `status-${record.status}`;
+                const statusText = record.status === 'present' ? '出席' : '遲到';
+                
+                return `
+                    <div class="attendance-item">
+                        <div>
+                            <div class="student-info">${record.name}</div>
+                            <div class="student-id">學號: ${record.studentId} | 班級: ${record.class}</div>
+                        </div>
+                        <div>${record.checkInTime}</div>
+                        <div>
+                            <span class="status-badge ${statusClass}">${statusText}</span>
+                        </div>
+                        <div>
+                            <button class="btn btn-danger btn-small" data-studentid="${record.studentId}">移除</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // --- 新增：為動態產生的移除按鈕綁定事件 ---
+            recordsContainer.querySelectorAll('.btn-danger').forEach(button => {
+                button.addEventListener('click', (event) => {
+                    const studentId = event.target.dataset.studentid;
+                    confirmRemoveRecord(studentId);
+                });
+            });
+
+            updateStats();
+        }
+
+        // 確認移除記錄
+        function confirmRemoveRecord(studentId) {
+            const record = AppState.attendanceData.find(r => r.studentId === studentId);
+            if (record) {
+                showConfirmModal(
+                    '移除記錄',
+                    `確定要移除「${record.name}」的簽到記錄嗎？`,
+                    () => removeRecord(studentId)
+                );
+            }
+        }
+
+        // 移除記錄
+        function removeRecord(studentId) {
+            AppState.attendanceData = AppState.attendanceData.filter(record => record.studentId !== studentId);
+            saveAttendanceData();
+            refreshList();
+            showMessage('teacherMessage', '記錄已移除', 'info');
+        }
+
+        // 確認清空記錄 (改名以區分動作和確認)
+        function confirmClearAttendance() {
+            showConfirmModal(
+                '清空記錄',
+                '確定要清空所有出席記錄嗎？此操作無法復原！',
+                () => {
+                    AppState.attendanceData = [];
+                    saveAttendanceData();
+                    refreshList();
+                    showMessage('teacherMessage', '所有記錄已清空', 'info');
+                }
+            );
+        }
+
+        // 匯出Excel
+        function exportExcel() {
+            if (AppState.attendanceData.length === 0) {
+                showMessage('teacherMessage', '沒有資料可以匯出', 'error');
+                return;
+            }
+
+            const excelData = AppState.attendanceData.map((record, index) => ({
+                '序號': index + 1,
+                '姓名': record.name,
+                '學號': record.studentId,
+                '班級': record.class,
+                '簽到時間': record.checkInTime,
+                '出席狀態': record.status === 'present' ? '出席' : '遲到'
+            }));
+
+            const csvContent = [
+                Object.keys(excelData[0]).join(','),
+                ...excelData.map(row => Object.values(row).join(','))
+            ].join('\n');
+            
+            const BOM = '\uFEFF';
+            const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+            
+            const now = new Date();
+            const dateStr = now.toISOString().slice(0, 10);
+            const filename = `課堂出席記錄_${dateStr}.csv`;
+            
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(link.href);
+
+            showMessage('teacherMessage', `CSV檔案已匯出: ${filename}`, 'success');
+        }
+
+        // 顯示確認對話框
+        function showConfirmModal(title, message, callback) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            document.getElementById('confirmModal').style.display = 'block';
+            AppState.pendingAction = callback;
+        }
+
+        // 關閉確認對話框
+        function closeModal() {
+            document.getElementById('confirmModal').style.display = 'none';
+            AppState.pendingAction = null;
+        }
+
+        // 確認執行動作
+        function confirmAction() {
+            if (typeof AppState.pendingAction === 'function') {
+                AppState.pendingAction();
+            }
+            closeModal();
+        }
+
+        // 顯示訊息
+        function showMessage(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="message ${type}">${message}</div>`;
+            setTimeout(() => {
+                element.innerHTML = '';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
